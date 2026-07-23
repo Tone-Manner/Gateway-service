@@ -9,22 +9,16 @@ spring:
       routes:
         ####################### Auth Service #######################
         - id: auth-service
-          # 기존 고정 주소 (현재 사용 중)
-          # uri: http://localhost:8081
-
-          # [서버 늘린 후] Load Balancer 프로토콜 적용
           uri: lb://AUTH-SERVICE
           predicates:
             - Path=/api/v1/auth/**
 
-        # Auth Service의 '스웨거 설명서 데이터'를 가져오기 위한 추가
         - id: auth-service-swagger
-          # uri: http://localhost:8081
           uri: lb://AUTH-SERVICE
           predicates:
-            - Path=/v3/api-docs/auth # 이 주소로 요청이 오면
+            - Path=/v3/api-docs/auth
           filters:
-              - RewritePath=/v3/api-docs/auth, /v3/api-docs # 뒤에 auth를 떼고 8081번으로 전달
+            - RewritePath=/v3/api-docs/auth, /v3/api-docs
 
         ####################### User Service #######################
         - id: user-service
@@ -32,7 +26,6 @@ spring:
           predicates:
             - Path=/api/v1/users/**
           filters:
-            # 방금 만든 JwtAuthenticationFilter의 앞부분 이름과 일치
             - JwtAuthenticationFilter
 
         - id: user-service-swagger
@@ -40,8 +33,26 @@ spring:
           predicates:
             - Path=/v3/api-docs/user
           filters:
-            # 게이트웨이로 /user가 붙어서 들어오면, 순수 /v3/api-docs로 유저 서버에 전달!
             - RewritePath=/v3/api-docs/user, /v3/api-docs
+
+        ####################### Chat Service #######################
+        - id: chat-service
+          uri: lb://CHAT-SERVICE
+          predicates:
+            - Path=/api/v1/chats/**
+
+        ####################### AI Service #######################
+        - id: ai-service
+          uri: lb://AI-SERVICE
+          predicates:
+            - Path=/api/v1/ai/**
+
+        - id: ai-service-swagger
+          uri: lb://AI-SERVICE
+          predicates:
+            - Path=/v3/api-docs/ai
+          filters:
+            - RewritePath=/v3/api-docs/ai, /v3/api-docs
 
       globalcors:
         cors-configurations:
@@ -49,31 +60,32 @@ spring:
             allowedOrigins:
               - "http://localhost:3000" # React 등 프론트엔드 주소 (나중에 실제 도메인으로 변경 가능)
               - "http://localhost:5173" # Vue, Vite 등 프론트엔드 주소
-            allowedMethods: # 허용할 HTTP 메서드
+            allowedMethods:
               - GET
               - POST
               - PUT
               - PATCH
               - DELETE
-              - OPTIONS # 사전 요청(Preflight)을 위해
-            allowedHeaders: "*" # 모든 헤더(Authorization 등) 허용
-            allowCredentials: true # 프론트엔드에서 쿠키나 인증 헤더(JWT)를 보낼 수 있게 허용 (중요)
-
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
 
 jwt:
   # 반드시 Auth Service의 application.yml에 있는 값과 똑같은 문자열
   secret: my-super-secret-key-for-local-development-test-12345
 
-# 스웨거 통합 설정 추가
+# 스웨거
 springdoc:
   swagger-ui:
-    path: /swagger-ui.html # 브라우저로 접속할 주소
+    path: /swagger-ui.html  # 브라우저로 접속할 주소
     urls:
       # 우측 상단 드롭다운에 표시될 서비스 목록들
       - name: Auth Service (인증 API)
         url: /v3/api-docs/auth
-      - name: User Service (유저 API - 아직 서버 없음)
+      - name: User Service (유저 API)
         url: /v3/api-docs/user
+      - name: AI Service (AI 다듬기 API)
+        url: /v3/api-docs/ai
 
 eureka:
   client:
