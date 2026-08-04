@@ -45,6 +45,15 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             errorMessage = responseStatusException.getReason();
         }
 
+        // 타겟 서버(AI 등)가 죽어서 연결을 거부하거나 인스턴스가 없을 때 (503 처리)
+        else if (ex instanceof java.net.ConnectException ||
+                ex.getMessage().contains("Connection refused") ||
+                ex.getMessage().contains("No instances available")) {
+            status = HttpStatus.SERVICE_UNAVAILABLE;
+            errorMessage = "현재 연결하려는 서비스가 다운되었거나 응답할 수 없습니다. 잠시 후 다시 시도해주세요.";
+            log.error("대상 서비스 연결 실패: {}", ex.getMessage());
+        }
+
         // 1. 응답 헤더 설정 (SON으로)
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
