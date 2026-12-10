@@ -6,73 +6,77 @@ spring:
     name: gateway-service
   cloud:
     gateway:
-      routes:
-        ####################### Auth Service #######################
-        - id: auth-service
-          uri: lb://AUTH-SERVICE
-          predicates:
-            - Path=/api/v1/auth/**
+      server:
+        webflux:
+          routes:
+            ####################### Auth Service #######################
+            - id: auth-service
+              uri: lb://AUTH-SERVICE
+              predicates:
+                - Path=/api/v1/auth/**
 
-        - id: auth-service-swagger
-          uri: lb://AUTH-SERVICE
-          predicates:
-            - Path=/v3/api-docs/auth
-          filters:
-            - RewritePath=/v3/api-docs/auth, /v3/api-docs
+            - id: auth-service-swagger
+              uri: lb://AUTH-SERVICE
+              predicates:
+                - Path=/v3/api-docs/auth
+              filters:
+                - RewritePath=/v3/api-docs/auth, /v3/api-docs
 
-        ####################### User Service #######################
-        - id: user-service
-          uri: lb://USER-SERVICE
-          predicates:
-            - Path=/api/v1/users/**
-          filters:
-            - JwtAuthenticationFilter
+            ####################### User Service #######################
+            - id: user-service
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/api/v1/users/**
+              filters:
+                - JwtAuthenticationFilter
 
-        - id: user-service-swagger
-          uri: lb://USER-SERVICE
-          predicates:
-            - Path=/v3/api-docs/user
-          filters:
-            - RewritePath=/v3/api-docs/user, /v3/api-docs
+            - id: user-service-swagger
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/v3/api-docs/user
+              filters:
+                - RewritePath=/v3/api-docs/user, /v3/api-docs
 
-        ####################### Chat Service #######################
-        - id: chat-service
-          uri: lb://CHAT-SERVICE
-          predicates:
-            - Path=/api/v1/chats/**
+            ####################### Chat Service #######################
+            - id: chat-service
+              uri: lb://CHAT-SERVICE
+              predicates:
+                - Path=/api/v1/chats/**
+              filters:
+                - JwtAuthenticationFilter
 
-        ####################### AI Service #######################
-        - id: ai-service
-          uri: lb://AI-SERVICE
-          predicates:
-            - Path=/api/v1/ai/**
+            ####################### AI Service #######################
+            - id: ai-service
+              uri: lb://AI-SERVICE
+              predicates:
+                - Path=/api/v1/ai/**
 
-        - id: ai-service-swagger
-          uri: lb://AI-SERVICE
-          predicates:
-            - Path=/v3/api-docs/ai
-          filters:
-            - RewritePath=/v3/api-docs/ai, /v3/api-docs
+            - id: ai-service-swagger
+              uri: lb://AI-SERVICE
+              predicates:
+                - Path=/v3/api-docs/ai
+              filters:
+                - RewritePath=/v3/api-docs/ai, /v3/api-docs
 
-      globalcors:
-        cors-configurations:
-          '[/**]':
-            allowedOrigins:
-              - "http://localhost:3000" # React 등 프론트엔드 주소 (나중에 실제 도메인으로 변경 가능)
-              - "http://localhost:5173" # Vue, Vite 등 프론트엔드 주소
-            allowedMethods:
-              - GET
-              - POST
-              - PUT
-              - PATCH
-              - DELETE
-              - OPTIONS
-            allowedHeaders: "*"
-            allowCredentials: true
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - "http://localhost:3000" # React 등 프론트엔드 주소 (나중에 실제 도메인으로 변경 가능)
+                  - "http://localhost:5173" # Vue, Vite 등 프론트엔드 주소
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders: "*"
+                allowCredentials: true
 
 jwt:
   # 반드시 Auth Service의 application.yml에 있는 값과 똑같은 문자열
-  secret: my-super-secret-key-for-local-development-test-12345
+  secret: ${JWT_SECRET} # 환경변수 필수 (gateway와 auth-service가 동일 값 사용)
 
 # 스웨거
 springdoc:

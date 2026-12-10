@@ -2,9 +2,8 @@ package com.textrefiner.gatewayservice.exception;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
+import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -21,10 +20,10 @@ import java.util.Map;
 @Slf4j
 @Component
 @Order(-1) // 스프링의 기본 에러 핸들러보다 우선순위를 높여서 우리가 먼저 가로챔
-@RequiredArgsConstructor
 public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
 
-    private final ObjectMapper objectMapper;
+    // Boot 4의 기본 Jackson은 3.x라 Jackson 2 ObjectMapper 빈이 없으므로 직접 생성한다
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {

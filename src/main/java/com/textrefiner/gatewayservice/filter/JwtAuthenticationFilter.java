@@ -20,14 +20,14 @@ import java.util.List;
 @Component
 public class JwtAuthenticationFilter extends AbstractGatewayFilterFactory<JwtAuthenticationFilter.Config> {
 
+    private static final String USER_EMAIL_HEADER = "X-User-Email";
+
     private final SecretKey secretKey;
 
     private final List<String> excludedPaths = List.of(
             "/api/v1/auth/login",
             "/api/v1/auth/signup",
             "/api/v1/users/test",   // 오늘 막혔던 테스트 API
-            "/api/v1/users/signup", // 내일 만들 회원가입 API
-            "/api/v1/users/login",  // 내일 만들 로그인 API
             "/v3/api-docs"          // 스웨거 문서
     );
 
@@ -48,35 +48,45 @@ public class JwtAuthenticationFilter extends AbstractGatewayFilterFactory<JwtAut
             ServerHttpRequest request = exchange.getRequest();
             String path = request.getURI().getPath();
 
+            // 클라이언트가 보낸 X-User-Email 헤더는 위조 가능하므로 항상 제거한다
+            ServerHttpRequest sanitized = request.mutate()
+                    .headers(h -> h.remove(USER_EMAIL_HEADER))
+                    .build();
+
             boolean isExcluded = excludedPaths.stream().anyMatch(path::startsWith);
 
             if (isExcluded) {
-                return chain.filter(exchange);
+                return chain.filter(exchange.mutate().request(sanitized).build());
             }
 
             // 1. Authorization 헤더가 있는지 확인
-            if (!request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
+            String authorizationHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+            if (authorizationHeader == null) {
                 return onError(exchange, "No Authorization header", HttpStatus.UNAUTHORIZED);
             }
 
             // 2. 헤더에서 토큰 문자열 추출 (Bearer ... )
-            String authorizationHeader = request.getHeaders().get(HttpHeaders.AUTHORIZATION).get(0);
             String token = authorizationHeader.replace("Bearer ", "");
 
             // 3. 토큰 검증
+            String email;
             try {
-                Jwts.parserBuilder()
+                email = Jwts.parserBuilder()
                         .setSigningKey(secretKey)
                         .build()
-                        .parseClaimsJws(token);
-                // (선택 사항) 토큰에서 userId 등을 꺼내서 헤더에 새로 넣어주면 뒤쪽 서비스들이 편함
+                        .parseClaimsJws(token)
+                        .getBody()
+                        .getSubject();
             } catch (Exception e) {
                 log.error("JWT Validation Error: {}", e.getMessage());
                 return onError(exchange, "JWT token is not valid", HttpStatus.UNAUTHORIZED);
             }
 
-            // 검증 성공. 다음 필터나 목적지로 통과
-            return chain.filter(exchange);
+            // 검증된 이메일을 헤더로 전달하여 하위 서비스가 토큰을 직접 파싱하지 않도록 한다
+            ServerHttpRequest authenticated = sanitized.mutate()
+                    .header(USER_EMAIL_HEADER, email)
+                    .build();
+            return chain.filter(exchange.mutate().request(authenticated).build());
         };
     }
 
