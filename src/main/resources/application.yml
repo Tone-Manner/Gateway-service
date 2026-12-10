@@ -50,6 +50,8 @@ spring:
               uri: lb://AI-SERVICE
               predicates:
                 - Path=/api/v1/ai/**
+              filters:
+                - JwtAuthenticationFilter
 
             - id: ai-service-swagger
               uri: lb://AI-SERVICE
