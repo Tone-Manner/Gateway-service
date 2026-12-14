@@ -41,9 +41,11 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         // 스프링 라우팅 관련 에러(404, 503 등)인지 확인
         if (ex instanceof ResponseStatusException responseStatusException) {
             status = (HttpStatus) responseStatusException.getStatusCode();
-            errorMessage = status == HttpStatus.NOT_FOUND
-                    ? "요청하신 주소를 찾을 수 없습니다."
-                    : "요청을 처리할 수 없습니다.";
+            errorMessage = messageFor(status);
+            // reason에는 대상 서비스 정보가 담길 수 있어 응답에는 넣지 않고 로그로만 남긴다
+            if (status.is5xxServerError()) {
+                log.error("라우팅 실패. status={}, reason={}", status.value(), responseStatusException.getReason());
+            }
         }
 
         // 타겟 서버(AI 등)가 죽어서 연결을 거부하거나 인스턴스가 없을 때 (503 처리)
@@ -78,5 +80,14 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             log.error("JSON 변환 중 에러 발생", e);
             return Mono.error(e);
         }
+    }
+
+    private static String messageFor(HttpStatus status) {
+        return switch (status) {
+            case NOT_FOUND -> "요청하신 주소를 찾을 수 없습니다.";
+            case SERVICE_UNAVAILABLE -> "현재 연결하려는 서비스가 다운되었거나 응답할 수 없습니다. 잠시 후 다시 시도해주세요.";
+            case GATEWAY_TIMEOUT -> "서비스 응답이 지연되고 있습니다. 잠시 후 다시 시도해주세요.";
+            default -> status.is5xxServerError() ? "게이트웨이 내부 서버 오류가 발생했습니다." : "요청을 처리할 수 없습니다.";
+        };
     }
 }
