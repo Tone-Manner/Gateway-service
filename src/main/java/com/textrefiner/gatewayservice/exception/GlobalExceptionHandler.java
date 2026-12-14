@@ -41,16 +41,22 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         // 스프링 라우팅 관련 에러(404, 503 등)인지 확인
         if (ex instanceof ResponseStatusException responseStatusException) {
             status = (HttpStatus) responseStatusException.getStatusCode();
-            errorMessage = responseStatusException.getReason();
+            errorMessage = status == HttpStatus.NOT_FOUND
+                    ? "요청하신 주소를 찾을 수 없습니다."
+                    : "요청을 처리할 수 없습니다.";
         }
 
         // 타겟 서버(AI 등)가 죽어서 연결을 거부하거나 인스턴스가 없을 때 (503 처리)
         else if (ex instanceof java.net.ConnectException ||
-                ex.getMessage().contains("Connection refused") ||
-                ex.getMessage().contains("No instances available")) {
+                String.valueOf(ex.getMessage()).contains("Connection refused") ||
+                String.valueOf(ex.getMessage()).contains("No instances available")) {
             status = HttpStatus.SERVICE_UNAVAILABLE;
             errorMessage = "현재 연결하려는 서비스가 다운되었거나 응답할 수 없습니다. 잠시 후 다시 시도해주세요.";
             log.error("대상 서비스 연결 실패: {}", ex.getMessage());
+        }
+
+        if (status == HttpStatus.INTERNAL_SERVER_ERROR) {
+            log.error("게이트웨이에서 처리하지 못한 예외", ex);
         }
 
         // 1. 응답 헤더 설정 (SON으로)
@@ -60,7 +66,7 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         // 2. 프론트엔드가 파싱하기 편한 JSON 규격 맵핑
         Map<String, Object> errorResponse = new HashMap<>();
         errorResponse.put("status", status.value());
-        errorResponse.put("message", errorMessage != null ? errorMessage : ex.getMessage());
+        errorResponse.put("message", errorMessage);
         errorResponse.put("path", exchange.getRequest().getURI().getPath());
 
         // 3. Map을 JSON 문자열(Byte)로 변환해서 응답에 쏘기
