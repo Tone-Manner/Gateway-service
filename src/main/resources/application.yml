@@ -45,6 +45,13 @@ spring:
               filters:
                 - JwtAuthenticationFilter
 
+            - id: chat-service-swagger
+              uri: lb://CHAT-SERVICE
+              predicates:
+                - Path=/v3/api-docs/chat
+              filters:
+                - RewritePath=/v3/api-docs/chat, /v3/api-docs
+
             ####################### AI Service #######################
             - id: ai-service
               uri: lb://AI-SERVICE
@@ -90,6 +97,8 @@ springdoc:
         url: /v3/api-docs/auth
       - name: User Service (유저 API)
         url: /v3/api-docs/user
+      - name: Chat Service (채팅 API)
+        url: /v3/api-docs/chat
       - name: AI Service (AI 다듬기 API)
         url: /v3/api-docs/ai
 
